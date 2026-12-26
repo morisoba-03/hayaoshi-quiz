@@ -15,6 +15,8 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "239001140426",
   appId: "1:239001140426:web:aa1f09f3fe2c93983ec833"
 };
+/* AI作題の確認用キー（reCAPTCHA）。空のときは、ほかのAIに頼む方法だけを表示します */
+const AI_SITE_KEY = "";
 /* ▲▲▲ ここまで ▲▲▲ */
 </script>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&family=BIZ+UDPGothic:wght@400;700&display=swap" rel="stylesheet">
@@ -59,6 +61,17 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:-4px;accent-color:var
 .host{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;padding:14px 16px}
 @media(max-width:900px){.host{grid-template-columns:minmax(0,1fr)}}
 .card h2{font-size:16px}
+.gens{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
+.gens button{min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;font-weight:700;overflow-wrap:anywhere;line-height:1.3}
+.gens button small{font-weight:400;color:var(--mute);white-space:nowrap}
+.gens button.cur{border-color:var(--lamp);box-shadow:inset 0 0 0 1px var(--lamp)}
+.gens .pri small{color:#4a3500}
+.seg{display:flex;flex-wrap:wrap;gap:8px;border:0;padding:0;margin:0;min-width:0}
+.seg legend{padding:0;margin-bottom:6px;font-weight:700}
+.seg label{position:relative}.seg input{position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer}
+.seg span{display:block;min-height:44px;padding:9px 14px;border:1px solid var(--line);border-radius:8px;background:var(--btn)}
+.seg input:checked+span{background:var(--lamp);border-color:var(--lamp);color:#1b1300;font-weight:700}
+.seg input:focus-visible+span{outline:3px solid var(--lamp);outline-offset:2px}
 .qbox{background:var(--well);border:1px solid var(--line);border-radius:10px;padding:12px;min-height:110px}
 .qbox .t{font-size:19px} .qbox .a{color:var(--lamp);font-weight:700;font-size:17px}
 .bz{display:flex;gap:10px;align-items:center;background:var(--well);border:1px solid var(--line);border-radius:9px;padding:8px 12px}
@@ -80,7 +93,7 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:-4px;accent-color:var
 .lst .done{opacity:.55}
 .lst button{padding:4px 9px;font-size:13px}
 .qr{background:#fff;padding:10px;border-radius:10px;width:min(280px,80vw);margin:auto}.qr img{display:block;width:100%;image-rendering:pixelated}
-.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#22304f;border:1px solid var(--lamp);border-radius:10px;padding:10px 16px;z-index:40;max-width:92%}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#22304f;border:1px solid var(--lamp);border-radius:10px;padding:10px 16px;z-index:40;width:max-content;max-width:92%;pointer-events:none}
 /* 参加者 */
 .play{min-height:100%;max-width:560px;margin:auto;padding:14px 16px;display:grid;grid-template-rows:auto auto 1fr auto;gap:12px}
 .play .q{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;font-size:18px;min-height:104px;max-height:40vh;overflow:auto}
@@ -157,7 +170,7 @@ function demoHub(){
     if(d.op=="on"){subs.push([e.source,d.a]);re(1);e.source.postMessage({quiz:1,p:d.a,v:at(tree,d.a)},"*")}
     if(d.op=="update"){last=Math.max(last+1,Date.now());for(const[k,v]of Object.entries(d.a))put(tree,k,JSON.parse(JSON.stringify(v),(_,x)=>x&&x[".sv"]?last:x));for(const[w,p]of subs)w.postMessage({quiz:1,p,v:at(tree,p)},"*");re(1)}});
   const f=(v,u)=>`<iframe title="${v}" src="?demo=1&r=DEMO&v=${v}&u=${u}"></iframe>`;
-  app.innerHTML=`<div class="demo"><div class="row" style="padding:8px 12px"><b>お試し画面</b><span class="mute">左が出題者、右の2つが参加者のスマホです。このパソコンの中だけで動きます。右の2つに名前を入れてから、左で「ランダムに選ぶ」を押してください。</span></div><div class="fr">${f("host","host")}${f("play","p1")}${f("play","p2")}</div></div>`;
+  app.innerHTML=`<div class="demo"><div class="row" style="padding:8px 12px"><b>お試し画面</b><span class="mute">左が出題者、右の2つが参加者のスマホです。このパソコンの中だけで動きます。右の2つに名前を入れてから、左でジャンルを押してください。</span></div><div class="fr">${f("host","host")}${f("play","p1")}${f("play","p2")}</div></div>`;
 }
 
 /* ===== 問題・CSV ===== */
@@ -165,7 +178,7 @@ const HEAD=["ジャンル","種別","問題文","答え","解説","出題済","�
 const SAMPLE=[["鉄道","単一正解","西武池袋線の起点となる駅はどこ？","池袋駅","終点は吾野駅。"],["鉄道","単一正解","1872年に日本で最初に開業した鉄道は、新橋とどこを結んだ？","横浜","当時の横浜駅は、現在の桜木町駅の場所。"],["音楽","単一正解","ファゴットは木管楽器・金管楽器・打楽器のうちどれ？","木管楽器","2枚のリードを使う。"],["音楽","多答クイズ","弦楽四重奏で使う楽器の種類をすべて答えよ","ヴァイオリン・ヴィオラ・チェロ","ヴァイオリンは2人。"],["建築","単一正解","自由学園明日館を設計した、アメリカの建築家は誰？","フランク・ロイド・ライト","遠藤新との共同設計。"],["麻雀","単一正解","麻雀で、同じ牌3枚の組み合わせを何という？","刻子（コーツ）",""]];
 const qid=i=>"q"+Date.now().toString(36)+String(i).padStart(5,"0")+Math.random().toString(36).slice(2,5);
 function toBank(rows){const b={};rows.forEach((r,i)=>b[qid(i)]=Object.assign({n:i,g:"",k:"単一正解",q:"",a:"",e:"",d:false,c:""},r));return b}
-function newRoom(title){return{"rooms/#/pub":{title,set:{pts:1,streak:3,miss:5,auto:true},round:{id:"r0",open:false},timer:{dur:30000,left:30000}},"private/#":{bank:toBank(SAMPLE.map(([g,k,q,a,e])=>({g,k,q,a,e}))),file:"quiz.csv"}}}
+function newRoom(title){return{"rooms/#/pub":{title,set:{pts:1,streak:3,miss:5},round:{id:"r0",open:false},timer:{dur:30000,left:30000}},"private/#":{bank:toBank(SAMPLE.map(([g,k,q,a,e])=>({g,k,q,a,e}))),file:"quiz.csv"}}}
 function parseCSV(t){const R=[];let r=[],f="",q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else if(c=='"')q=true;else if(c==","){r.push(f);f=""}else if(c=="\n"||c=="\r"){if(c=="\r"&&t[i+1]=="\n")i++;r.push(f);R.push(r);r=[];f=""}else f+=c}if(f||r.length){r.push(f);R.push(r)}return R.filter(x=>x.some(y=>y.trim()))}
 const toCSV=R=>"\uFEFF"+R.map(r=>r.map(v=>{v=String(v??"");return/[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(",")).join("\r\n")+"\r\n";
 function decode(b){try{return new TextDecoder("utf-8",{fatal:true}).decode(b)}catch(e){return new TextDecoder("shift_jis").decode(b)}}
@@ -238,10 +251,12 @@ function soon(){if(pend)return;pend=true;requestAnimationFrame(()=>{pend=false;i
 function pick(id,sameNo){const q=at(priv,"bank/"+id);if(!q)return;const no=sameNo&&pubQ()?pubQ().no:(at(priv,"no")||0)+1;
   return act({...newRound(false),[RP("pub/q")]:{no,g:q.g,k:q.k,shown:false,open:false},[PP("cur")]:id,[PP("no")]:no,[PP("log/n"+no)]:{no,g:q.g,q:q.q,a:q.a,c:""}})}
 function draw1(g){const L=sorted(at(priv,"bank")).filter(([id,q])=>!q.d&&(g==null||q.g==g)&&id!==at(priv,"cur"));if(!L.length)return toast("未出題の問題がありません。「問題の管理」で追加するか、出題済を戻してください",4500);return L[Math.floor(Math.random()*L.length)][0]}
-let genre="*";
+let genre="*",swap={};
 const H={
-  rand(){const id=draw1(genre=="*"?null:genre);if(id)pick(id)},
-  show(){const q=curQ();const m={[RP("pub/q/shown")]:true,[RP("pub/q/t")]:q.q};if(at(R,"pub/set/auto")&&!order().length)m[RP("pub/round/open")]=true;act(m)},
+  rand(b){const q=pubQ(),live=q&&q.shown&&!q.open&&!order().some(x=>x.st=="right"),k="g:"+b.dataset.g;
+    if(live&&!(swap.k==k&&Date.now()-swap.t<4000)){swap={k,t:Date.now()};return toast("出題中です。もう一度押すと、次の問題に替わります",4000)}
+    swap={};genre=b.dataset.g;const id=draw1(genre=="*"?null:genre);if(id)pick(id)},
+  show(){const q=curQ();const m={[RP("pub/q/shown")]:true,[RP("pub/q/t")]:q.q};if(!order().some(x=>x.st=="right"))m[RP("pub/round/open")]=true;act(m)},
   reveal(){const q=curQ();act({[RP("pub/q/shown")]:true,[RP("pub/q/t")]:q.q,[RP("pub/q/open")]:true,[RP("pub/q/a")]:q.a,[RP("pub/q/e")]:q.e||null,[RP("pub/round/open")]:false,[PP(`bank/${priv.cur}/d`)]:true})},
   async skip(){const g=pubQ().g,id=draw1(genre=="*"?null:g),m={[PP(`bank/${priv.cur}/d`)]:true};if(!id){m[PP(`log/n${pubQ().no}/c`)]="スキップ";return act(m)}await act(m);pick(id,true)},
   clear(){act({...newRound(false),[RP("pub/q")]:null,[PP("cur")]:null})},
@@ -264,21 +279,20 @@ function drawHost(){
   const q=pubQ(),cq=curQ(),rd=round(),o=order(),c=current(),set=at(R,"pub/set")||{},t=at(R,"pub/timer")||{},B=sorted(at(priv,"bank")),on=at(R,"online")||{},L=ranked();
   const g={};B.forEach(([,x])=>{g[x.g]=g[x.g]||[0,0];g[x.g][1]++;if(!x.d)g[x.g][0]++});if(genre!="*"&&!(genre in g))genre="*";
   const rest=B.filter(([,x])=>!x.d).length,key=f&&f.dataset&&f.dataset.k,sc=scrollY;
-  const bt=(k,l,c="",d="",x="")=>`<button data-h="${k}" data-k="${k}${x.replace(/\W/g,"")}" class="${c}" ${d?"disabled":""} ${x}>${l}</button>`;
+  const bt=(k,l,c="",d="",x="")=>`<button data-h="${k}" data-k="${k}${x.replace(/[^\w\-]/g,"")}" class="${c}" ${d?"disabled":""} ${x}>${l}</button>`;
   app.innerHTML=`<div class="top row"><span>部屋コード <b>${esc(room)}</b></span><span class="chip ${linked?"on":"off"}">${linked?"接続中":"再接続中…"}</span><span class="grow"></span>${bt("invite","参加者を招待","pri")}${bt("bank","問題の管理")}${bt("undo","得点操作を取り消す")}${bt("setup","設定")}</div>
   <div class="host"><div class="stack" style="gap:14px">
    <section class="card stack"><div class="row"><h2 class="grow">出題</h2><span class="chip num">未出題 ${rest}／${B.length}問</span></div>
-    <div class="row"><select id="gen" aria-label="ジャンル" class="grow"><option value="*">すべてのジャンル（残り${rest}）</option>${Object.entries(g).map(([k,v])=>`<option value="${esc(k)}" ${genre===k?"selected":""}>${esc(k||"ジャンルなし")}（残り${v[0]}）</option>`).join("")}</select>${bt("rand","ランダムに選ぶ",q?"":"pri")}</div>
-    <div class="qbox stack">${q&&cq?`<div class="row mute"><span class="grow">第${q.no}問　${esc(cq.g)}　${esc(cq.k)}</span><span class="chip ${q.shown?"on":""}">${q.open?"答えまで公開中":q.shown?"問題文を公開中":"まだ自分だけに表示"}</span></div><div class="t pre">${esc(cq.q)}</div><div class="a pre">答え：${esc(cq.a)}</div>${cq.e?`<div class="mute pre">${esc(cq.e)}</div>`:""}`:`<div class="mute">「ランダムに選ぶ」か、「問題の管理」から出したい問題を選びます。選んだ段階では参加者に見えません。</div>`}</div>
+    <div class="gens" role="group" aria-label="ジャンルを押すと1問選びます">${bt("rand",`おまかせ<small class="num">残り${rest}</small>`,q?"":"pri",!rest,'data-g="*"')}${Object.entries(g).map(([k,v],i)=>bt("rand",`${esc(k||"ジャンルなし")}<small class="num">残り${v[0]}</small>`,q&&cq&&cq.g===k?"cur":"",!v[0],`data-g="${esc(k)}" data-i="${i}"`)).join("")}</div>
+    <div class="qbox stack">${q&&cq?`<div class="row mute"><span class="grow">第${q.no}問　${esc(cq.g)}　${esc(cq.k)}</span><span class="chip ${q.shown?"on":""}">${q.open?"答えまで公開中":q.shown?"問題文を公開中":"まだ自分だけに表示"}</span></div><div class="t pre">${esc(cq.q)}</div><div class="a pre">答え：${esc(cq.a)}</div>${cq.e?`<div class="mute pre">${esc(cq.e)}</div>`:""}`:`<div class="mute">上のジャンルを押すと、未出題の中から1問選びます。決まった問題を出すときは「問題の管理」から選びます。選んだ段階では参加者に見えません。</div>`}</div>
     <div class="row">${bt("show","問題を出す",q&&!q.shown?"pri":"",!cq||q.shown)}${bt("reveal","答えを公開","",!cq||q.open)}${bt("skip","この問題を飛ばす","gho",!cq)}${bt("clear","問題を消す","gho",!q)}</div></section>
    <section class="card stack"><div class="row"><h2 class="grow">早押し</h2><span class="chip ${rd.open?"on":""}">${rd.open?"受付中":"受付停止中"}</span></div>
     <div class="row">${rd.open?bt("close","締め切る"):bt("open",o.length?"受付を再開":"受付開始","",o.some(x=>x.st=="right"))}${bt("again","順番を消して押し直し","gho",!o.length)}</div>
-    ${o.length?o.map((x,i)=>`<div class="bz ${c&&c.u==x.u?"cur":x.st}"><span class="num mute">${i+1}</span><span class="nm grow" ${tc(score(x.u).t)}>${esc(pname(x.u))}</span><span class="mute num">${i?"＋"+(x.gap/1000).toFixed(2)+"秒":""}</span><span class="chip">${x.st=="right"?"正解":x.st=="wrong"?"誤答":c&&c.u==x.u?"回答中":"待機"}</span></div>`).join(""):`<div class="mute">${rd.open?"押されるのを待っています…":"問題を出すか「受付開始」を押すと、参加者のボタンが押せるようになります。"}</div>`}
+    ${o.length?o.map((x,i)=>`<div class="bz ${c&&c.u==x.u?"cur":x.st}"><span class="num mute">${i+1}</span><span class="nm grow" ${tc(score(x.u).t)}>${esc(pname(x.u))}</span><span class="mute num">${i?"＋"+(x.gap/1000).toFixed(2)+"秒":""}</span><span class="chip">${x.st=="right"?"正解":x.st=="wrong"?"誤答":c&&c.u==x.u?"回答中":"待機"}</span></div>`).join(""):`<div class="mute">${rd.open?"押されるのを待っています…":"「問題を出す」と同時に、参加者のボタンが押せるようになります。口頭で出すときは「受付開始」を押します。"}</div>`}
     <div class="row">${bt("right",`正解（${set.pts>=0?"＋":"−"}${Math.abs(set.pts)}点）`,"ok",!c)}${bt("wrong","誤答（次の人へ）","ng",!c)}</div></section>
    <section class="card row"><h2>タイマー</h2><span class="clock" data-clock>${(Math.ceil(left()/100)/10).toFixed(1)}</span>${bt("tgo",t.end&&left()>0?"一時停止":"開始")}${bt("tre","戻す","gho")}${bt("tch","−5秒","gho","",'data-n="-5"')}${bt("tch","＋5秒","gho","",'data-n="5"')}</section>
   </div><section class="card stack"><div class="row"><h2 class="grow">参加者と得点</h2><span class="chip num">${L.filter(p=>on[p.u]).length}／${L.length}人が接続中</span></div>
    ${L.length?L.map(p=>`<div class="pl ${p.rest?"rest":""}"><div class="row"><span class="dot ${on[p.u]?"on":""}" title="${on[p.u]?"接続中":"切断中"}"></span><span class="nm grow" ${tc(p.t)}>${esc(p.name)} <span class="st">${"●".repeat(p.k)}</span><span class="mk">${"×".repeat(p.m)}</span></span><span class="mute num">${p.rank}位・正解${p.c}</span><input class="num" data-s="${esc(p.u)}" value="${p.s}" inputmode="numeric" aria-label="${esc(p.name)}の得点">点</div><div class="row">${[1,-1,10,-10].map(n=>bt("add",n>0?"＋"+n:"−"+-n,"","",`data-u="${esc(p.u)}" data-n="${n}"`)).join("")}${bt("miss",p.m>=set.miss?"×を消す":"×を付ける","","",`data-u="${esc(p.u)}"`)}${bt("rest",p.rest?"ボタンを戻す":"ボタンを止める","","",`data-u="${esc(p.u)}"`)}${bt("edit","編集","gho","",`data-u="${esc(p.u)}"`)}</div></div>`).join(""):`<div class="mute">まだ誰も参加していません。「参加者を招待」のリンクかQRコードを送ってください。</div>`}</section></div>`;
-  $("#gen").onchange=e=>{genre=e.target.value;e.target.blur()};
   app.querySelectorAll("[data-s]").forEach(i=>{i.onkeydown=e=>{if(e.key=="Enter"&&!e.isComposing)i.blur()};i.onblur=()=>{const n=parseInt(i.value.normalize("NFKC"),10),s=score(i.dataset.s);if(!isNaN(n)&&n!==s.s){s.s=n;act({[RP("scores/"+i.dataset.s)]:s},true)}setTimeout(soon)}});
   if(key){const e=[...app.querySelectorAll("[data-k]")].find(x=>x.dataset.k===key);if(e)e.focus({preventScroll:true})}scrollTo(0,sc);
 }
@@ -303,24 +317,89 @@ function editPlayer(u){
   $("#ed").onclick=()=>{act({[RP("players/"+u)]:null,[RP("scores/"+u)]:null});undo=null;shut();toast("退出させました。同じリンクから入り直せます")};
 }
 function setup(){
-  const s=at(R,"pub/set");modal(`<h2>設定</h2><label for="s0">大会名</label><input id="s0" maxlength="40" value="${esc(at(R,"pub/title"))}"><label for="s1">早押しで正解したときの点数</label><input id="s1" type="number" value="${s.pts}"><label for="s2">連続正解を知らせる回数</label><input id="s2" type="number" min="2" max="20" value="${s.streak}"><label for="s3">×（誤答）の上限</label><input id="s3" type="number" min="1" max="10" value="${s.miss}"><label><input type="checkbox" id="s4" ${s.auto?"checked":""}> 問題を出すと同時に早押しの受付を始める</label><div class="row"><button class="pri" id="so">保存</button><button data-x>やめる</button></div><hr style="width:100%;border-color:var(--line)"><div class="row"><button id="sl">出題記録をCSVで保存</button><button class="ng" id="sr">新しい大会を始める…</button></div>`);
+  const s=at(R,"pub/set");modal(`<h2>設定</h2><label for="s0">大会名</label><input id="s0" maxlength="40" value="${esc(at(R,"pub/title"))}"><label for="s1">早押しで正解したときの点数</label><input id="s1" type="number" value="${s.pts}"><label for="s2">連続正解を知らせる回数</label><input id="s2" type="number" min="2" max="20" value="${s.streak}"><label for="s3">×（誤答）の上限</label><input id="s3" type="number" min="1" max="10" value="${s.miss}"><div class="row"><button class="pri" id="so">保存</button><button data-x>やめる</button></div><hr style="width:100%;border-color:var(--line)"><div class="row"><button id="sl">出題記録をCSVで保存</button><button class="ng" id="sr">新しい大会を始める…</button></div>`);
   const n=(q,a,b,d)=>{const v=parseInt($(q).value,10);return isNaN(v)?d:Math.min(b,Math.max(a,v))};
-  $("#so").onclick=()=>{act({[RP("pub/title")]:$("#s0").value.trim()||"クイズ大会",[RP("pub/set")]:{pts:n("#s1",-100,100,1),streak:n("#s2",2,20,3),miss:n("#s3",1,10,5),auto:$("#s4").checked}});shut()};
+  $("#so").onclick=()=>{act({[RP("pub/title")]:$("#s0").value.trim()||"クイズ大会",[RP("pub/set")]:{pts:n("#s1",-100,100,1),streak:n("#s2",2,20,3),miss:n("#s3",1,10,5)}});shut()};
   $("#sl").onclick=()=>save("quiz_log.csv",toCSV([["問題番号","ジャンル","問題","答え","正解者"],...Object.values(at(priv,"log")||{}).sort((a,b)=>a.no-b.no).map(l=>[l.no,l.g,l.q,l.a,l.c])]));
   $("#sr").onclick=()=>{modal(`<h2>新しい大会を始めますか？</h2><p style="margin:0">参加者・得点・出題記録を消します。問題と「出題済」の印は残ります。取り消せません。</p><div class="row"><button class="ng" id="sy">消して始める</button><button data-x>やめる</button></div>`);$("#sy").onclick=()=>{undo=null;act({...newRound(false),[RP("pub/q")]:null,[RP("players")]:null,[RP("scores")]:null,[PP("log")]:null,[PP("no")]:null,[PP("cur")]:null});shut()}};
 }
 let find="",onlyNew=false;
 function bankWin(){
-  modal(`<div class="row"><h2 class="grow">問題の管理</h2><button data-x>閉じる</button></div><div class="row"><button class="pri" id="bn">問題を追加</button><label class="filebtn">CSVを読み込む<input type="file" id="bf" accept=".csv,text/csv" hidden></label><button id="bs">CSVで保存</button><button id="br">出題済をすべて戻す</button></div><div class="row"><input id="bq" class="grow" placeholder="問題文・答え・ジャンルで探す" value="${esc(find)}" aria-label="問題を探す"><label><input type="checkbox" id="bo" ${onlyNew?"checked":""}> 未出題だけ</label></div><div class="lst" id="bl"></div>`);
+  modal(`<div class="row"><h2 class="grow">問題の管理</h2><button data-x>閉じる</button></div><div class="row"><button class="pri" id="bai">AIが作題</button><button id="bn">問題を追加</button><label class="filebtn">CSVを読み込む<input type="file" id="bf" accept=".csv,text/csv" hidden></label><button id="bs">CSVで保存</button><button id="br">出題済をすべて戻す</button></div><div class="row"><input id="bq" class="grow" placeholder="問題文・答え・ジャンルで探す" value="${esc(find)}" aria-label="問題を探す"><label><input type="checkbox" id="bo" ${onlyNew?"checked":""}> 未出題だけ</label></div><div class="lst" id="bl"></div>`);
   const list=()=>{const L=sorted(at(priv,"bank")).filter(([,q])=>(!onlyNew||!q.d)&&(!find||(q.g+q.q+q.a).includes(find)));$("#bl").innerHTML=L.slice(0,300).map(([id,q])=>`<div class="${q.d?"done":""}"><span class="grow"><span class="mute">${esc(q.g)}${q.d?"・出題済":""}</span><br><span class="pre">${esc(q.q)}</span><br><span class="mute">答え：${esc(q.a)}</span></span><button data-p="${id}">これを選ぶ</button><button data-e="${id}">編集</button></div>`).join("")+(L.length>300?`<div class="mute">ほか${L.length-300}問。検索で絞り込んでください。</div>`:"")||`<div class="mute">当てはまる問題がありません。</div>`};list();
   $("#bq").oninput=e=>{find=e.target.value;list()};$("#bo").onchange=e=>{onlyNew=e.target.checked;list()};
   $("#bl").onclick=e=>{const p=e.target.dataset.p,d=e.target.dataset.e;if(p){pick(p);shut()}if(d)editQ(d)};
-  $("#bn").onclick=()=>editQ(null);$("#bs").onclick=()=>save(at(priv,"file")||"quiz.csv",bankToCSV(at(priv,"bank"),at(priv,"head")));
+  $("#bn").onclick=()=>editQ(null);$("#bai").onclick=aiWin;$("#bs").onclick=()=>save(at(priv,"file")||"quiz.csv",bankToCSV(at(priv,"bank"),at(priv,"head")));
   $("#br").onclick=()=>{const m={};sorted(at(priv,"bank")).forEach(([id,q])=>{if(q.d)m[PP(`bank/${id}/d`)]=false});if(Object.keys(m).length)net.update(m).then(()=>{if($("#bl"))list();toast("すべて未出題に戻しました")},fail)};
   $("#bf").onchange=async e=>{const f=e.target.files[0];if(!f)return;let r;try{r=csvToBank(decode(await f.arrayBuffer()))}catch(x){return toast(x.message,5000)}
     modal(`<h2>${esc(f.name)}（${r.n}問）</h2><p style="margin:0">今ある問題（${sorted(at(priv,"bank")).length}問）をどうしますか？</p><div class="row"><button class="pri" id="c1">入れ替える</button><button id="c2">今の問題に足す</button><button data-x>やめる</button></div>`);
     $("#c1").onclick=()=>{act({...newRound(false),[RP("pub/q")]:null,[PP("cur")]:null,[PP("bank")]:r.bank,[PP("head")]:r.head,[PP("file")]:f.name}).then(()=>toast(`${r.n}問を読み込みました`));shut()};
     $("#c2").onclick=()=>{const base=Math.max(-1,...sorted(at(priv,"bank")).map(([,q])=>q.n))+1,h=[...new Set([...(priv.head?JSON.parse(priv.head):HEAD),...JSON.parse(r.head)])],m={[PP("head")]:JSON.stringify(h)};Object.entries(r.bank).forEach(([k,q])=>m[PP("bank/"+k)]={...q,n:q.n+base});act(m).then(()=>toast(`${r.n}問を追加しました`));shut()}};
+}
+/* ===== AIが作題 ===== */
+const LEVELS={"やさしい":"小学校高学年でも答えられる、有名な事実","ふつう":"一般の大人の半分くらいが答えられる程度","むずかしい":"その分野が好きな人なら答えられる程度","超難問":"その分野に詳しい人でも迷う程度。ただし答えは確実に1つに決まること"};
+const AI_MODELS=["gemini-4-hydrogen","gemini-3.8-flash","gemini-3.5-flash-lite"];
+let aiLast={g:"",lv:"ふつう",n:"5",k:"単一正解",w:""},aiRun=0;
+function aiPrompt(o){
+  const had=sorted(at(priv,"bank")).filter(([,q])=>q.g==o.g).slice(-80).map(([,q])=>"・"+q.q.replace(/\s+/g," ").slice(0,80));
+  return `あなたは早押しクイズ大会の作問者です。次の条件で、日本語のクイズを${o.n}問作ってください。
+
+ジャンル：${o.g}
+難易度：${o.lv}（${LEVELS[o.lv]}）
+形式：${o.k=="多答クイズ"?"答えが複数あり、すべて挙げる問題。答えは「・」で区切る":"答えが1つに決まる問題"}
+${o.w?"希望："+o.w+"\n":""}
+守ること：
+- 事実として確かなことだけを使う。自信のない内容、諸説ある内容、時期で変わる内容（最新記録、現職者など）は避ける
+- 問題文は読み上げやすい1〜2文、80文字以内。問題文に答えを含めない
+- 答えは短く。別の言い方があれば（）で添える
+- 解説は1文、60文字以内
+- 問題どうしで答えが重ならないようにする
+${had.length?"- 次の既存の問題と同じ内容を避ける\n"+had.join("\n")+"\n":""}
+出力は次の形のJSONだけにしてください。
+[{"question":"問題文","answer":"答え","explanation":"解説"}]`;
+}
+function aiParse(t){
+  t=String(t||"").replace(/^\uFEFF/,"");const a=t.indexOf("["),b=t.lastIndexOf("]");if(a<0||b<a)throw Error("問題を読み取れませんでした。AIの返事をすべて貼り付けてください");
+  let L;try{L=JSON.parse(t.slice(a,b+1))}catch(e){throw Error("問題を読み取れませんでした。返事が途中で切れていないか確認してください")}
+  const s=v=>String(v??"").trim(),seen=new Set(sorted(at(priv,"bank")).map(([,q])=>q.q.replace(/\s/g,"")));
+  L=L.filter(x=>x&&typeof x=="object").map(x=>({q:s(x.question).slice(0,400),a:s(x.answer).slice(0,200),e:s(x.explanation).slice(0,400)})).filter(x=>{const k=x.q.replace(/\s/g,"");if(!x.q||!x.a||seen.has(k))return false;seen.add(k);return true});
+  if(!L.length)throw Error("新しい問題が見つかりませんでした。条件を変えて、もう一度試してください");return L.slice(0,50);
+}
+let aiSdk;
+async function aiCall(prompt){
+  if(!aiSdk)aiSdk=(async()=>{const u="https://www.gstatic.com/firebasejs/13.5.1/firebase-",[A,C,G]=await Promise.all([import(u+"app.js"),import(u+"app-check.js"),import(u+"ai.js")]);
+    const ap=A.initializeApp(FIREBASE_CONFIG,"ai");C.initializeAppCheck(ap,{provider:new C.ReCaptchaEnterpriseProvider(AI_SITE_KEY),isTokenAutoRefreshEnabled:true});
+    return{G,ai:G.getAI(ap,{backend:new G.GoogleAIBackend()})}})().catch(e=>{aiSdk=null;throw e});
+  const{G,ai}=await aiSdk,S=G.Schema,schema=S.array({items:S.object({properties:{question:S.string(),answer:S.string(),explanation:S.string()}})});let err;
+  for(const model of AI_MODELS){try{const m=G.getGenerativeModel(ai,{model,generationConfig:{responseMimeType:"application/json",responseSchema:schema}});return(await m.generateContent(prompt)).response.text()}
+    catch(e){err=e;console.warn(model,e);if(!/404|429|500|503|not found|quota|overload/i.test(String(e.message)+JSON.stringify(e.customErrorData||"")))break}}
+  throw err;
+}
+function aiWin(){
+  const gs=[...new Set(sorted(at(priv,"bank")).map(([,q])=>q.g).filter(Boolean))],o=aiLast;if(!o.g&&genre!="*")o.g=genre;
+  const seg=(n,t,L,v)=>`<fieldset class="seg"><legend>${t}</legend>${L.map(x=>`<label><input type="radio" name="${n}" value="${esc(x)}" ${x==v?"checked":""}><span>${esc(x)}</span></label>`).join("")}</fieldset>`;
+  modal(`<div class="row"><h2 class="grow">AIが作題</h2><button id="ax">戻る</button></div><label for="ag"><b>ジャンル</b>（新しいジャンルも入力できます）</label><input id="ag" maxlength="30" value="${esc(o.g)}" placeholder="例：日本の世界遺産">${gs.length?`<div class="row" id="gc">${gs.slice(0,30).map(g=>`<button type="button" data-v="${esc(g)}">${esc(g)}</button>`).join("")}</div>`:""}${seg("al","難易度",Object.keys(LEVELS),o.lv)}${seg("an","問題数",["3","5","10","20"],o.n)}${seg("ak","形式",["単一正解","多答クイズ"],o.k)}<label for="aw"><b>希望</b>（なくても可）</label><input id="aw" maxlength="100" value="${esc(o.w)}" placeholder="例：小学生と大人が一緒に楽しめるように"><div class="err" id="ae" role="alert"></div><div class="row">${AI_SITE_KEY?`<button class="pri" id="go">問題を作る</button>`:""}<button id="ot" class="${AI_SITE_KEY?"":"pri"}">ほかのAIに頼む</button></div><p class="mute" style="margin:0">作った問題は、確認してから追加します。すぐには登録されません。</p>`);
+  const read=()=>{const v=n=>(over.querySelector(`[name=${n}]:checked`)||{}).value;aiLast={g:$("#ag").value.trim(),lv:v("al"),n:v("an"),k:v("ak"),w:$("#aw").value.trim()};if(!aiLast.g){$("#ae").textContent="ジャンルを入れてください";$("#ag").focus();return null}return aiLast};
+  $("#ax").onclick=()=>{aiRun++;bankWin()};$("#ot").onclick=()=>{const c=read();if(c)aiOther(c)};
+  if($("#gc"))$("#gc").onclick=e=>{if(e.target.dataset.v)$("#ag").value=e.target.dataset.v};
+  if($("#go"))$("#go").onclick=async()=>{const c=read();if(!c)return;const b=$("#go"),me=++aiRun;b.disabled=true;b.textContent="作っています…";$("#ae").textContent="";
+    try{const L=aiParse(await aiCall(aiPrompt(c)));if(me===aiRun&&$("#go"))aiReview(c,L)}
+    catch(e){console.error(e);if(me!==aiRun||!$("#go"))return;b.disabled=false;b.textContent="もう一度作る";const m=String(e.message||"");$("#ae").textContent=/読み取|見つかり/.test(m)?m:/429|quota/i.test(m)?"無料で使える回数の上限に達しました。時間をおくか、「ほかのAIに頼む」を使ってください。":"AIにつながりませんでした。もう一度押すか、「ほかのAIに頼む」を使ってください。"}};
+}
+function aiOther(c){
+  modal(`<h2>ほかのAIに頼む</h2><p style="margin:0">1. 依頼文をコピーして、ClaudeやGeminiなどに送ります。</p><textarea id="op" rows="5" readonly aria-label="AIへの依頼文"></textarea><button class="pri" id="oc">依頼文をコピー</button><p style="margin:0">2. 返ってきた文章を、すべてここに貼り付けます。</p><textarea id="or" rows="5" aria-label="AIの返事"></textarea><div class="err" id="oe" role="alert"></div><div class="row"><button class="pri" id="on">内容を確認する</button><button id="ob">戻る</button></div>`);
+  $("#op").value=aiPrompt(c);$("#ob").onclick=aiWin;
+  $("#oc").onclick=async()=>{try{await navigator.clipboard.writeText($("#op").value);toast("コピーしました")}catch(e){$("#op").select();toast("選択した文章をコピーしてください")}};
+  $("#on").onclick=()=>{try{aiReview(c,aiParse($("#or").value))}catch(e){$("#oe").textContent=e.message}};
+}
+function aiReview(c,L){
+  modal(`<h2>${esc(c.g)}・${esc(c.lv)}（${L.length}問）</h2><p style="margin:0">AIは間違えることがあります。答えが正しいか確かめ、使わない問題のチェックを外してください。文字は直せます。</p><div class="stack">${L.map((x,i)=>`<div class="card stack" style="background:var(--well)"><label><input type="checkbox" data-c="${i}" checked> 第${i+1}案を使う</label><textarea rows="2" data-q="${i}" aria-label="第${i+1}案の問題文">${esc(x.q)}</textarea><input data-a="${i}" value="${esc(x.a)}" aria-label="第${i+1}案の答え"><textarea rows="2" data-e="${i}" aria-label="第${i+1}案の解説">${esc(x.e)}</textarea></div>`).join("")}</div><div class="row" style="position:sticky;bottom:-16px;background:var(--panel);padding:10px 0"><button class="pri" id="ro"></button><button id="rb">条件に戻る</button></div>`);
+  const n=()=>over.querySelectorAll("[data-c]:checked").length,lab=()=>{$("#ro").textContent=`${n()}問を追加`;$("#ro").disabled=!n()};lab();over.querySelectorAll("[data-c]").forEach(e=>e.onchange=lab);
+  $("#rb").onclick=aiWin;
+  $("#ro").onclick=()=>{const v=(k,i)=>over.querySelector(`[data-${k}="${i}"]`).value.trim(),base=Math.max(-1,...sorted(at(priv,"bank")).map(([,q])=>q.n))+1,m={};let k=0;
+    L.forEach((x,i)=>{if(!over.querySelector(`[data-c="${i}"]`).checked||!v("q",i)||!v("a",i))return;m[PP("bank/"+qid(k))]={n:base+k++,g:c.g,k:c.k,q:v("q",i),a:v("a",i),e:v("e",i),d:false,c:"",x:JSON.stringify({"難易度":c.lv})}});
+    if(!k)return toast("問題文と答えを入れてください");const h=priv.head?JSON.parse(priv.head):[...HEAD];if(!h.includes("難易度"))h.push("難易度");m[PP("head")]=JSON.stringify(h);$("#ro").disabled=true;
+    net.update(m).then(()=>{toast(`${k}問を追加しました`);find="";bankWin()},e=>{fail(e);if($("#ro"))$("#ro").disabled=false})};
 }
 function editQ(id){
   const q=id?at(priv,"bank/"+id):{g:genre=="*"?"":genre,k:"単一正解",q:"",a:"",e:"",d:false,c:""};
